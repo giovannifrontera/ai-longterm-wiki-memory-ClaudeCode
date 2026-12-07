@@ -117,23 +117,24 @@ python scripts/wiki.py rebuild --workspace <WORKSPACE>
 
 The old `memory/lancedb` folder is no longer used and can be deleted.
 
-### Hook Configuration (`~/.claude/settings.json`)
+### Hook and MCP Configuration (`<WORKSPACE>/.claude/settings.json`)
+
+Written by `installer/dist/install.js`:
 
 ```json
 {
   "hooks": {
-    "SessionStart": [{
+    "UserPromptSubmit": [{
       "matcher": "",
-      "hooks": [{ "type": "command", "command": "python ~/.wiki-memory/hooks/session_start.py" }]
-    }],
-    "PostToolUse": [{
-      "matcher": ".*",
-      "hooks": [{ "type": "command", "command": "python ~/.wiki-memory/hooks/post_tool_use.py" }]
-    }],
-    "Stop": [{
-      "matcher": "",
-      "hooks": [{ "type": "command", "command": "python ~/.wiki-memory/hooks/session_end.py" }]
+      "hooks": [{ "type": "command",
+                  "command": "python \"<REPO>/scripts/wiki_context.py\" --workspace \"<WORKSPACE>\" --k 3" }]
     }]
+  },
+  "mcpServers": {
+    "wiki-context": {
+      "command": "node",
+      "args": ["<REPO>/mcp-server/dist/index.js", "--workspace", "<WORKSPACE>", "--python", "python"]
+    }
   }
 }
 ```
@@ -177,39 +178,44 @@ The frontend renders the wiki as a **D3.js force-directed graph**: nodes represe
 
 ## 🚀 Quick Start
 
+The step-by-step procedure (also usable by a Claude Code agent) is in [`CLAUDE.md`](CLAUDE.md). In short:
+
 ### Installation
+
+Requires Node 20+ and Python 3.9+.
 
 ```bash
 git clone https://github.com/giovannifrontera/ai-longterm-wiki-memory-ClaudeCode
 cd ai-longterm-wiki-memory-ClaudeCode
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 
-# Install the core skill
-cp skills/wiki-core.md ~/.claude/skills/
+# Workspace config: copy the example, then set "workspace" to the absolute path
+cp wiki.config.json.example <WORKSPACE>/wiki.config.json
 
-# Configure hooks (adds SessionStart, PostToolUse, Stop)
-python scripts/install_hooks.py
+# Build the vector index (embedded Qdrant in <WORKSPACE>/memory/qdrant)
+python scripts/wiki.py rebuild --workspace <WORKSPACE>
+
+# Install the pre-prompt hook and the MCP server, then restart Claude Code
+node installer/dist/install.js --workspace <WORKSPACE>
 ```
 
 ### First Ingest
 
+Ask Claude Code "aggiungi al wiki: …" (or "add to the wiki: …"): the agent writes `.tmp` pages and commits them with `wiki.py ingest` (protocol in `skills/wiki-core.md`). From the command line:
+
 ```bash
-# Ingest a PDF or directory of papers
-python ingest.py --source path/to/paper.pdf --project my-research
-
-# Verify the wiki structure
-python lint.py --report
-
-# Open the knowledge graph
-open http://localhost:8080  # after: python serve.py
+python scripts/wiki.py ingest --workspace <WORKSPACE> --pages wiki/concepts/topic.md.tmp --log "ingest | topic"
+python scripts/wiki.py query  --workspace <WORKSPACE> --q "your question" --k 5
+python scripts/wiki.py lint   --workspace <WORKSPACE> --full
+python scripts/wiki.py serve  --workspace <WORKSPACE>   # dashboard on http://localhost:7331
 ```
 
 ### Verify Context Injection
 
-Open a new Claude Code session in any project. The SessionStart hook will automatically inject relevant wiki context into the system prompt. You should see a log line:
+After restarting Claude Code, every prompt that matches wiki content receives a `<wiki-context>` block with the most relevant pages. To test the hook directly:
 
-```
-[wiki-memory] Injected 5 pages (top-K=5, query: inferred from project context)
+```bash
+python scripts/wiki_context.py --workspace <WORKSPACE> --q "your question" --k 3
 ```
 
 ---
