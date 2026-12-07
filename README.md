@@ -87,16 +87,35 @@ Knowledge that proves useful across multiple domains — retrieved frequently, c
 
 ### Qdrant Schema
 
+Embedded Qdrant (local folder `memory/qdrant`, no server to install), collection `wiki_pages`, one point per chunk:
+
 ```
-wiki_pages table:
-  id           STRING  PRIMARY KEY   -- path relative to wiki root
-  title        STRING
-  category     STRING                -- entities | concepts | synthesis | identity | raw
-  content      STRING                -- markdown body (truncated to 2000 chars for storage)
-  project      STRING                -- source project/domain
-  last_modified FLOAT               -- Unix timestamp (for age-based decay)
-  vector       FLOAT[1024]          -- bge-m3 embedding
+id            UUID         -- deterministic from (collection, path, chunk_id): re-ingest overwrites
+vector        FLOAT[1024]  -- bge-m3 embedding, cosine distance
+payload:
+  path          STRING     -- page path relative to the workspace
+  chunk_id      INT
+  chunk_text    STRING
+  content_hash  STRING     -- chunk hash (skip unchanged chunks)
+  page_hash     STRING     -- page hash (rename detection)
+  last_embedded FLOAT      -- Unix timestamp
 ```
+
+Ingest writes to `staging_wiki_pages` first and promotes to `wiki_pages` only after the Markdown files are in place.
+
+### Retrieval
+
+`wiki.py query` over-fetches `k × 4` chunks, keeps one chunk per page, applies `exclude_from_index`, and reranks with the cross-encoder `BAAI/bge-reranker-v2-m3` (`"qdrant": {"rerank": false}` turns it off). If the reranker cannot run, results fall back to vector order. The pre-prompt hook skips the cross-encoder to stay fast on every prompt.
+
+### Upgrading from LanceDB
+
+Older configs with a `"lancedb"` section still load: the store moves to `memory/qdrant`, which starts empty. Run once:
+
+```bash
+python scripts/wiki.py rebuild --workspace <WORKSPACE>
+```
+
+The old `memory/lancedb` folder is no longer used and can be deleted.
 
 ### Hook Configuration (`~/.claude/settings.json`)
 
@@ -128,6 +147,10 @@ The lint engine runs periodically and detects three classes of degradation:
 | **Orphan vectors** | Qdrant points not present in filesystem | Delete stale vector records |
 | **Semantic duplicates** | Cosine similarity > 0.95 between two pages | Flag pair for merge or deletion |
 
+### Dashboard password
+
+Set `frontend.password` in `wiki.config.json` or the `WIKI_PASSWORD` environment variable. If neither is set, a random password is generated at each start and printed on the server console; there is no default password. `--no-auth` disables login for local use.
+
 ### Knowledge Graph UI
 The frontend renders the wiki as a **D3.js force-directed graph**: nodes represent pages (coloured by category, sized by retrieval frequency), edges represent semantic links above a configurable similarity threshold. The graph provides an immediate visual understanding of the knowledge structure and highlights under-connected areas that may benefit from new ingest.
 
@@ -146,8 +169,9 @@ The frontend renders the wiki as a **D3.js force-directed graph**: nodes represe
 ## ⚠️ Known Limitations
 
 - **No transactional semantics:** Qdrant does not support rollback. If an ingest is interrupted after vector write but before Markdown write, orphan vectors accumulate until the next lint run.
+- **One process at a time on the store:** embedded Qdrant locks its folder while open. Every command closes it right after use, but if an ingest is running at the same moment, that prompt gets no wiki context.
 - **Hook latency:** The SessionStart hook performs a network-free local ANN search, but the first run after a large ingest may be slow (cold Qdrant index).
-- **Single-machine:** The current architecture is designed for a single researcher's local machine. Shared team wikis would require a centralised LanceDB instance or a REST API layer.
+- **Single-machine:** The current architecture is designed for a single researcher's local machine. Shared team wikis would require a Qdrant server or a REST API layer.
 
 ---
 
