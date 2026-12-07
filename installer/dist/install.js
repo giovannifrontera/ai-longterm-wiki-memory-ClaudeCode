@@ -9,7 +9,7 @@ export function detectPython() {
         : ["python3", "python"];
     for (const candidate of candidates) {
         try {
-            execFileSync(candidate, ["-c", "import lancedb"], {
+            execFileSync(candidate, ["-c", "import qdrant_client"], {
                 encoding: "utf-8", timeout: 5000, stdio: "pipe",
             });
             return candidate;
@@ -19,7 +19,7 @@ export function detectPython() {
         }
     }
     const fallback = process.platform === "win32" ? "py" : "python3";
-    console.warn(`⚠️  Nessun Python con lancedb trovato tra ${candidates.join(", ")}. Uso "${fallback}" come fallback. Installa lancedb: pip install lancedb`);
+    console.warn(`⚠️  Nessun Python con qdrant-client trovato tra ${candidates.join(", ")}. Uso "${fallback}" come fallback. Installa: pip install qdrant-client sentence-transformers`);
     return fallback;
 }
 // ── Costruttori (esportati per i test) ────────────────────────────────────────

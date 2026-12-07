@@ -1,6 +1,6 @@
 {
-  "lancedb": {
-    "path": "memory/lancedb",
+  "qdrant": {
+    "path": "memory/qdrant",
     "embedding_model": "BAAI/bge-m3"
   },
   "exclude_from_index": []

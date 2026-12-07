@@ -147,9 +147,9 @@ def inject_usage_instructions(workspace: Path, dry_run: bool = False) -> None:
 
 
 def _verify_python(exe: str) -> bool:
-    """Returns True if exe can import lancedb in its context."""
+    """Returns True if exe can import qdrant_client in its context."""
     try:
-        r = subprocess.run([exe, "-c", "import lancedb"],
+        r = subprocess.run([exe, "-c", "import qdrant_client"],
                            capture_output=True, timeout=10)
         return r.returncode == 0
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
@@ -157,7 +157,7 @@ def _verify_python(exe: str) -> bool:
 
 
 class PythonNotVerifiedError(RuntimeError):
-    """Raised when no Python executable can import lancedb."""
+    """Raised when no Python executable can import qdrant_client."""
 
 
 _PYTHON_FIX_HINT = (
@@ -172,20 +172,20 @@ def _resolve_python(explicit: str | None) -> str:
     """Return a verified Python exe to write into the hook.
 
     Order: explicit (if provided and valid) → sys.executable.
-    Raises PythonNotVerifiedError if no candidate can import lancedb.
+    Raises PythonNotVerifiedError if no candidate can import qdrant_client.
     """
     if explicit:
         if _verify_python(explicit):
             return explicit
         # Explicit failed — try sys.executable as fallback
         print(
-            f"WARNING: '{explicit}' cannot import lancedb. Trying {sys.executable}...",
+            f"WARNING: '{explicit}' cannot import qdrant_client. Trying {sys.executable}...",
             file=sys.stderr,
         )
         if _verify_python(sys.executable):
             return sys.executable
         raise PythonNotVerifiedError(
-            f"Neither '{explicit}' nor '{sys.executable}' can import lancedb.\n"
+            f"Neither '{explicit}' nor '{sys.executable}' can import qdrant_client.\n"
             + _PYTHON_FIX_HINT
         )
 
@@ -194,7 +194,7 @@ def _resolve_python(explicit: str | None) -> str:
         return sys.executable
 
     raise PythonNotVerifiedError(
-        f"'{sys.executable}' cannot import lancedb.\n" + _PYTHON_FIX_HINT
+        f"'{sys.executable}' cannot import qdrant_client.\n" + _PYTHON_FIX_HINT
     )
 
 
@@ -356,10 +356,10 @@ def main() -> None:
             print("WARNING: no wiki_context hook found in settings.json")
             sys.exit(1)
         if _verify_python(exe):
-            print(f"OK: '{exe}' can import lancedb")
+            print(f"OK: '{exe}' can import qdrant_client")
             sys.exit(0)
         else:
-            print(f"ERROR: '{exe}' cannot import lancedb — re-run install without --verify to repair")
+            print(f"ERROR: '{exe}' cannot import qdrant_client — re-run install without --verify to repair")
             sys.exit(2)
 
     # --workspace is required when not using --verify

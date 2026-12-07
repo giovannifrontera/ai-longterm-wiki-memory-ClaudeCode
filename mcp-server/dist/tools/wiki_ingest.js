@@ -1,7 +1,7 @@
 import { join } from "node:path";
 export const wikiIngestTool = {
     name: "wiki_ingest",
-    description: "Aggiunge nuova conoscenza al wiki. Prende un file .tmp con le pagine da scrivere e le indicizza in LanceDB.",
+    description: "Aggiunge nuova conoscenza al wiki. Prende un file .tmp con le pagine da scrivere e le indicizza in Qdrant.",
     inputSchema: {
         type: "object",
         properties: {

@@ -3,7 +3,7 @@
 ## Prerequisiti
 
 - Node.js 20+
-- Python con lancedb installato (`pip install lancedb sentence-transformers`)
+- Python con qdrant-client installato (`pip install qdrant-client sentence-transformers`)
 - Claude Code CLI
 
 ## Build

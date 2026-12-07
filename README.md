@@ -5,7 +5,7 @@
 ### Persistent semantic memory for autonomous AI agents
 
 [![Claude Code](https://img.shields.io/badge/Claude_Code-compatible-cc785c?style=flat-square&logo=anthropic&logoColor=white)](https://claude.ai/code)
-[![LanceDB](https://img.shields.io/badge/LanceDB-embedded-e05d2a?style=flat-square)](https://lancedb.com)
+[![Qdrant](https://img.shields.io/badge/Qdrant-embedded-dc244c?style=flat-square)](https://qdrant.tech)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776ab?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Last Commit](https://img.shields.io/github/last-commit/giovannifrontera/ai-longterm-wiki-memory-ClaudeCode?style=flat-square)](https://github.com/giovannifrontera/ai-longterm-wiki-memory-ClaudeCode/commits)
@@ -85,7 +85,7 @@ Knowledge that proves useful across multiple domains — retrieved frequently, c
 
 ## 🔬 Technical Deep-Dive
 
-### LanceDB Schema
+### Qdrant Schema
 
 ```
 wiki_pages table:
@@ -125,7 +125,7 @@ The lint engine runs periodically and detects three classes of degradation:
 | Issue | Detection | Repair |
 |---|---|---|
 | **Broken wiki links** | Regex scan for `[[target]]` with no matching file | Log orphan links, flag for manual review |
-| **Orphan vectors** | LanceDB IDs not present in filesystem | Delete stale vector records |
+| **Orphan vectors** | Qdrant points not present in filesystem | Delete stale vector records |
 | **Semantic duplicates** | Cosine similarity > 0.95 between two pages | Flag pair for merge or deletion |
 
 ### Knowledge Graph UI
@@ -145,8 +145,8 @@ The frontend renders the wiki as a **D3.js force-directed graph**: nodes represe
 
 ## ⚠️ Known Limitations
 
-- **No transactional semantics:** LanceDB does not support rollback. If an ingest is interrupted after vector write but before Markdown write, orphan vectors accumulate until the next lint run.
-- **Hook latency:** The SessionStart hook performs a network-free local ANN search, but the first run after a large ingest may be slow (cold LanceDB index).
+- **No transactional semantics:** Qdrant does not support rollback. If an ingest is interrupted after vector write but before Markdown write, orphan vectors accumulate until the next lint run.
+- **Hook latency:** The SessionStart hook performs a network-free local ANN search, but the first run after a large ingest may be slow (cold Qdrant index).
 - **Single-machine:** The current architecture is designed for a single researcher's local machine. Shared team wikis would require a centralised LanceDB instance or a REST API layer.
 
 ---

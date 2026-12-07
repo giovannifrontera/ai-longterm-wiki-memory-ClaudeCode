@@ -20,8 +20,8 @@ REQUIRED_CONFIG_FIELDS = [
     ("thresholds", "chunk_overlap_tokens"),
     ("thresholds", "page_chunk_threshold_tokens"),
     ("thresholds", "quality_filter_min_score"),
-    ("lancedb", "path"),
-    ("lancedb", "embedding_model"),
+    ("qdrant", "path"),
+    ("qdrant", "embedding_model"),
 ]
 
 
@@ -34,6 +34,10 @@ def load_config(config_path: str) -> dict:
         raise ConfigError(f"Config non trovato: {config_path}")
     with open(config_path, encoding="utf-8") as f:
         cfg = json.load(f)
+    if "qdrant" not in cfg and isinstance(cfg.get("lancedb"), dict):
+        # Config precedente alla migrazione: nuovo store vuoto, va riempito con `wiki.py rebuild`.
+        cfg["qdrant"] = {"path": "memory/qdrant",
+                         "embedding_model": cfg["lancedb"].get("embedding_model", "BAAI/bge-m3")}
     for field_path in REQUIRED_CONFIG_FIELDS:
         node = cfg
         for key in field_path:
@@ -43,7 +47,33 @@ def load_config(config_path: str) -> dict:
     return cfg
 
 
+def _pid_alive_windows(pid: int) -> bool:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ctypes.get_last_error() != 87  # ERROR_INVALID_PARAMETER means no such PID
+    try:
+        exit_code = wintypes.DWORD()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+            return True  # Unknown state: preserve the lock rather than risk concurrent writes.
+        return exit_code.value == 259  # STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def _pid_alive(pid: int) -> bool:
+    # On Windows os.kill(pid, 0) calls TerminateProcess: never use it as a probe there.
+    if os.name == "nt":
+        return _pid_alive_windows(pid)
     try:
         os.kill(pid, 0)
         return True

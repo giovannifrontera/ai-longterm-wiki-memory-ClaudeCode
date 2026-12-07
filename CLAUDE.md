@@ -18,18 +18,18 @@ node --version          # deve essere 20+
 
 Per Python, prova in ordine finché uno funziona:
 ```bash
-py -c "import lancedb; print('lancedb ok')"       # Windows
-python -c "import lancedb; print('lancedb ok')"   # Linux/macOS
-python3 -c "import lancedb; print('lancedb ok')"  # Linux/macOS alternativo
+py -c "import qdrant_client; print('qdrant ok')"       # Windows
+python -c "import qdrant_client; print('qdrant ok')"   # Linux/macOS
+python3 -c "import qdrant_client; print('qdrant ok')"  # Linux/macOS alternativo
 ```
 
-Se lancedb non è installato, usa lo stesso eseguibile che funziona:
+Se qdrant-client non è installato, usa lo stesso eseguibile che funziona:
 ```bash
-py -m pip install lancedb sentence-transformers       # Windows
-python -m pip install lancedb sentence-transformers   # Linux/macOS
+py -m pip install qdrant-client sentence-transformers       # Windows
+python -m pip install qdrant-client sentence-transformers   # Linux/macOS
 ```
 
-Non procedere finché `import lancedb` non stampa `lancedb ok`. Annota l'eseguibile che ha funzionato (`py`, `python`, o `python3`) — serve al Step 4.
+Non procedere finché `import qdrant_client` non stampa `qdrant ok`. Annota l'eseguibile che ha funzionato (`py`, `python`, o `python3`) — serve al Step 4.
 
 ---
 
@@ -71,7 +71,7 @@ Usa l'eseguibile Python trovato al Step 1 (`py`, `python`, o `python3`):
 <PYTHON> scripts/wiki.py rebuild --workspace <WORKSPACE>
 ```
 
-Output atteso: `{"status": "ok", ...}`. Se fallisce, controlla che lancedb sia installato nel Python usato.
+Output atteso: `{"status": "ok", ...}`. Se fallisce, controlla che qdrant-client sia installato nel Python usato.
 
 ---
 

@@ -77,12 +77,14 @@ def _run(args):
     if not cfg:
         return
 
-    lancedb_path = os.path.join(args.workspace, cfg["lancedb"]["path"])
-    if not os.path.exists(lancedb_path):
+    qdrant_cfg = cfg.get("qdrant") or {"path": "memory/qdrant",
+                                       "embedding_model": cfg.get("lancedb", {}).get("embedding_model", "BAAI/bge-m3")}
+    qdrant_path = os.path.join(args.workspace, qdrant_cfg["path"])
+    if not os.path.exists(qdrant_path):
         return
 
     try:
-        import lancedb
+        import wiki_qdrant
         os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
         os.environ.setdefault("HF_HUB_VERBOSITY", "error")
         os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -94,18 +96,19 @@ def _run(args):
     except ImportError:
         return
 
-    db = lancedb.connect(lancedb_path)
-    table_result = db.list_tables()
-    existing = getattr(table_result, "tables", None) or list(table_result)
-    if "wiki_pages" not in existing:
-        return
-
-    table = db.open_table("wiki_pages")
-    model = SentenceTransformer(cfg["lancedb"]["embedding_model"], device="cpu")
+    model = SentenceTransformer(qdrant_cfg["embedding_model"], device="cpu")
     vector = model.encode(args.q, normalize_embeddings=True).tolist()
 
-    # Over-fetch per deduplicare per pagina, poi prendere i top-k
-    raw = table.search(vector).limit(args.k * 4).to_list()
+    # Over-fetch per deduplicare per pagina, poi prendere i top-k.
+    # Il cross-encoder non si usa qui: il hook gira a ogni prompt e deve restare veloce.
+    try:
+        db = wiki_qdrant.get_db(qdrant_path)
+    except Exception:
+        return  # store locked by another process (e.g. an ingest): skip context this turn
+    try:
+        raw = wiki_qdrant.query_similar(db, vector, k=args.k * 4)
+    finally:
+        db.close()
 
     exclude_patterns = cfg.get("exclude_from_index", [])
     seen: dict[str, dict] = {}

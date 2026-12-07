@@ -15,11 +15,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 sys.path.insert(0, str(Path(__file__).parent))
 import wiki_graph  # noqa: E402
 try:
-    import wiki_lancedb as _wiki_lancedb
+    import wiki_qdrant as _wiki_qdrant
     from wiki_index import EXCLUDED_NAMES as _EXCLUDED_NAMES
-    _LANCEDB_IMPORT_OK = True
+    _QDRANT_IMPORT_OK = True
 except ImportError:
-    _LANCEDB_IMPORT_OK = False
+    _QDRANT_IMPORT_OK = False
     _EXCLUDED_NAMES: set = set()
 
 _workspace: str = ""
@@ -43,7 +43,14 @@ def configure(workspace: str, cfg: dict, no_auth: bool) -> None:
     _cfg = cfg
     _no_auth = no_auth
     frontend = cfg.get("frontend", {})
-    _secret_key = os.environ.get("WIKI_PASSWORD") or frontend.get("password", "changeme")
+    _secret_key = os.environ.get("WIKI_PASSWORD") or frontend.get("password")
+    if not _secret_key and not no_auth:
+        import secrets
+        # No shared default password: generate one per run and show it only locally.
+        _secret_key = secrets.token_urlsafe(12)
+        print(f"Wiki password (generated for this session): {_secret_key}\n"
+              "Set WIKI_PASSWORD to choose your own.", file=sys.stderr, flush=True)
+    _secret_key = _secret_key or ""
     # Derive a separate JWT signing secret so it is never the raw login password.
     _jwt_secret = hmac.digest(_secret_key.encode(), b"wiki-jwt-v1", "sha256").hex()
     _session_days = int(frontend.get("session_days", 7))
@@ -88,7 +95,8 @@ async def login(request: Request):
         body = await request.json()
     except Exception:
         return JSONResponse({"error": "invalid_body"}, status_code=400)
-    if body.get("password") != _secret_key:
+    import hmac
+    if not hmac.compare_digest(str(body.get("password", "")).encode(), _secret_key.encode()):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
     token = _make_token()
     resp = JSONResponse({"status": "ok"})
@@ -170,14 +178,17 @@ def _build_stats() -> dict:
     unembedded_pages: list = []
     total_chunks = 0
     embedding_coverage_pct = 0.0
-    if _LANCEDB_IMPORT_OK:
+    if _QDRANT_IMPORT_OK:
         try:
-            lancedb_path = os.path.join(
-                _workspace, _cfg.get("lancedb", {}).get("path", "memory/lancedb")
+            qdrant_path = os.path.join(
+                _workspace, _cfg.get("qdrant", {}).get("path", "memory/qdrant")
             )
-            db = _wiki_lancedb.get_db(lancedb_path)
-            table = _wiki_lancedb.ensure_table(db)
-            df = table.to_pandas()
+            # Embedded Qdrant locks its folder: close at once so CLI and hook can open it.
+            db = _wiki_qdrant.get_db(qdrant_path)
+            try:
+                df = _wiki_qdrant.ensure_table(db).to_pandas()
+            finally:
+                db.close()
             total_chunks = len(df)
             embedded_paths = set(df["path"].unique())
             total_pages = len(graph_data.get("nodes", []))
